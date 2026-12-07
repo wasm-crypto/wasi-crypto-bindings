@@ -19,7 +19,7 @@ pub struct Signature {
 
 impl Drop for Signature {
     fn drop(&mut self) {
-        let _ = unsafe { raw::signature_close(self.handle) };
+        let _ = raw::signature_close(self.handle);
     }
 }
 
@@ -30,29 +30,34 @@ impl Signature {
         encoding: raw::SignatureEncoding,
     ) -> Result<Self, Error> {
         let encoded = encoded.as_ref();
-        let handle =
-            unsafe { raw::signature_import(alg, encoded.as_ptr(), encoded.len(), encoding) }?;
+        let handle = raw::signature_import(
+            alg.as_ptr(),
+            alg.len(),
+            encoded.as_ptr(),
+            encoded.len(),
+            encoding,
+        )?;
         Ok(Signature { handle, alg })
     }
 
     pub fn from_raw(alg: &'static str, encoded: impl AsRef<[u8]>) -> Result<Self, Error> {
-        Self::decode_from(alg, encoded, raw::SIGNATURE_ENCODING_RAW)
+        Self::decode_from(alg, encoded, raw::SIGNATURE_ENCODING::RAW)
     }
 
     pub fn from_der(alg: &'static str, encoded: impl AsRef<[u8]>) -> Result<Self, Error> {
-        Self::decode_from(alg, encoded, raw::SIGNATURE_ENCODING_DER)
+        Self::decode_from(alg, encoded, raw::SIGNATURE_ENCODING::DER)
     }
 
     fn encode_as(&self, encoding: raw::SignatureEncoding) -> Result<Vec<u8>, Error> {
-        let array_handle = unsafe { raw::signature_export(self.handle, encoding) }?;
+        let array_handle = raw::signature_export(self.handle, encoding)?;
         ArrayOutput::new(array_handle).into_vec()
     }
 
     pub fn raw(&self) -> Result<Vec<u8>, Error> {
-        self.encode_as(raw::SIGNATURE_ENCODING_RAW)
+        self.encode_as(raw::SIGNATURE_ENCODING::RAW)
     }
 
     pub fn der(&self) -> Result<Vec<u8>, Error> {
-        self.encode_as(raw::SIGNATURE_ENCODING_DER)
+        self.encode_as(raw::SIGNATURE_ENCODING::DER)
     }
 }

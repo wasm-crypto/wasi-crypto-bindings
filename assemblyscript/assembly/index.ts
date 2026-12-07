@@ -1,5 +1,6 @@
 import {Console, Random} from "as-wasi/assembly";
-import {Auth, Hash, Hkdf, SymmetricKey, Aead, SignatureKeyPair, SignaturePublicKey} from "./crypto";
+import {Auth, Hash, Hkdf, SymmetricKey, Aead, SignatureKeyPair, SignaturePublicKey, SignatureOptions} from "./crypto";
+import {error} from "./common";
 
 let msgStr = "test";
 let msg = String.UTF8.encode("test", false);
@@ -112,3 +113,25 @@ publicKey = keypair.publicKey()!;
 let encodedPublicKey = publicKey.raw()!;
 Console.log("\nRaw ECDSA public key:");
 Console.log(Uint8Array.wrap(encodedPublicKey).toString());
+
+Console.log("\n--- Signature options");
+keypair = SignatureKeyPair.generate("Ed25519")!;
+publicKey = keypair.publicKey()!;
+let signatureOptions = SignatureOptions.new()!;
+
+signature = keypair.signWithOptions(msg, signatureOptions)!;
+Console.log("\nSigned with empty options, verified without options:");
+Console.log(publicKey.signature_verify(msg, signature).toString());
+Console.log("\nVerified with empty options:");
+Console.log(publicKey.signature_verify_with_options(msg, signature, signatureOptions).toString());
+
+let contextSet = signatureOptions.setContext(String.UTF8.encode("example.com/invoices/v1", false));
+Console.log("\nContext stored in the options set:");
+Console.log(contextSet.toString());
+let withContext = keypair.signWithOptions(msg, signatureOptions);
+Console.log("\nEd25519 has no context, signing with one is refused (error 7 is unsupported_option):");
+Console.log((withContext === null).toString() + ", error " + error.last.toString());
+verified = publicKey.signature_verify_with_options(msg, signature, signatureOptions);
+Console.log("\nSo is verifying with one:");
+Console.log((!verified).toString() + ", error " + error.last.toString());
+signatureOptions.close();

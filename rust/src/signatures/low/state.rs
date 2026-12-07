@@ -10,19 +10,18 @@ pub struct SignatureState {
 
 impl Drop for SignatureState {
     fn drop(&mut self) {
-        let _ = unsafe { raw::signature_state_close(self.handle) };
+        let _ = raw::signature_state_close(self.handle);
     }
 }
 
 impl SignatureState {
     pub fn update(&mut self, data: impl AsRef<[u8]>) -> Result<(), Error> {
         let data = data.as_ref();
-        unsafe { raw::signature_state_update(self.handle, data.as_ptr(), data.len()) }
-            .map_err(|e| e.into())
+        raw::signature_state_update(self.handle, data.as_ptr(), data.len()).map_err(|e| e.into())
     }
 
     pub fn sign(&self) -> Result<Signature, Error> {
-        let handle = unsafe { raw::signature_state_sign(self.handle) }?;
+        let handle = raw::signature_state_sign(self.handle)?;
         Ok(Signature {
             handle,
             alg: self.alg,
@@ -38,19 +37,19 @@ pub struct SignatureVerificationState {
 
 impl Drop for SignatureVerificationState {
     fn drop(&mut self) {
-        let _ = unsafe { raw::signature_verification_state_close(self.handle) };
+        let _ = raw::signature_verification_state_close(self.handle);
     }
 }
 
 impl SignatureVerificationState {
     pub fn update(&mut self, data: impl AsRef<[u8]>) -> Result<(), Error> {
         let data = data.as_ref();
-        unsafe { raw::signature_verification_state_update(self.handle, data.as_ptr(), data.len()) }
+        raw::signature_verification_state_update(self.handle, data.as_ptr(), data.len())
             .map_err(|e| e.into())
     }
 
     pub fn verify(&self, signature: &Signature) -> Result<(), Error> {
-        unsafe { raw::signature_verification_state_verify(self.handle, signature.handle) }
+        raw::signature_verification_state_verify(self.handle, signature.handle)
             .map_err(|e| e.into())
     }
 }

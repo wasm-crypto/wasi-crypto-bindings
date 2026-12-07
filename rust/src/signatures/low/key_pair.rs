@@ -10,7 +10,7 @@ pub struct SignatureKeyPair(KeyPair);
 impl SignatureKeyPair {
     pub fn generate(alg: &'static str) -> Result<Self, Error> {
         Ok(SignatureKeyPair(KeyPair::generate(
-            raw::ALGORITHM_TYPE_SIGNATURES,
+            raw::ALGORITHM_TYPE::SIGNATURES,
             alg,
         )?))
     }
@@ -30,7 +30,7 @@ impl SignatureKeyPair {
 
     pub fn from_raw(alg: &'static str, encoded: impl AsRef<[u8]>) -> Result<Self, Error> {
         Ok(SignatureKeyPair(KeyPair::from_raw(
-            raw::ALGORITHM_TYPE_SIGNATURES,
+            raw::ALGORITHM_TYPE::SIGNATURES,
             alg,
             encoded,
         )?))
@@ -38,7 +38,7 @@ impl SignatureKeyPair {
 
     pub fn from_pkcs8(alg: &'static str, encoded: impl AsRef<[u8]>) -> Result<Self, Error> {
         Ok(SignatureKeyPair(KeyPair::from_pkcs8(
-            raw::ALGORITHM_TYPE_SIGNATURES,
+            raw::ALGORITHM_TYPE::SIGNATURES,
             alg,
             encoded,
         )?))
@@ -46,7 +46,7 @@ impl SignatureKeyPair {
 
     pub fn from_pem(alg: &'static str, encoded: impl AsRef<[u8]>) -> Result<Self, Error> {
         Ok(SignatureKeyPair(KeyPair::from_pem(
-            raw::ALGORITHM_TYPE_SIGNATURES,
+            raw::ALGORITHM_TYPE::SIGNATURES,
             alg,
             encoded,
         )?))
@@ -54,7 +54,7 @@ impl SignatureKeyPair {
 
     pub fn from_local(alg: &'static str, encoded: impl AsRef<[u8]>) -> Result<Self, Error> {
         Ok(SignatureKeyPair(KeyPair::from_local(
-            raw::ALGORITHM_TYPE_SIGNATURES,
+            raw::ALGORITHM_TYPE::SIGNATURES,
             alg,
             encoded,
         )?))
@@ -77,7 +77,22 @@ impl SignatureKeyPair {
     }
 
     pub fn multipart_signature(&self) -> Result<SignatureState, Error> {
-        let handle = unsafe { raw::signature_state_open(self.0.handle) }?;
+        let handle = raw::signature_state_open(self.0.handle)?;
+        Ok(SignatureState {
+            handle,
+            alg: self.0.alg,
+        })
+    }
+
+    /// Start a signature bound to the given options, such as a `context`.
+    ///
+    /// The host copies the options, so they can be changed or dropped right after.
+    /// An option the algorithm doesn't support is an `UnsupportedOption` error, it is never ignored.
+    pub fn multipart_signature_with_options(
+        &self,
+        options: &SignatureOptions,
+    ) -> Result<SignatureState, Error> {
+        let handle = raw::signature_state_open_with_options(self.0.handle, options.handle)?;
         Ok(SignatureState {
             handle,
             alg: self.0.alg,
@@ -86,6 +101,16 @@ impl SignatureKeyPair {
 
     pub fn sign(&self, msg: impl AsRef<[u8]>) -> Result<Signature, Error> {
         let mut state = self.multipart_signature()?;
+        state.update(msg)?;
+        state.sign()
+    }
+
+    pub fn sign_with_options(
+        &self,
+        msg: impl AsRef<[u8]>,
+        options: &SignatureOptions,
+    ) -> Result<Signature, Error> {
+        let mut state = self.multipart_signature_with_options(options)?;
         state.update(msg)?;
         state.sign()
     }

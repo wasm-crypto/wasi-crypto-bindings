@@ -1,5 +1,4 @@
-use super::{OptSymmetricKey, SymmetricKey, SymmetricOptions, Tag};
-use crate::common::*;
+use super::{SymmetricKey, SymmetricOptions, Tag};
 use crate::error::*;
 use crate::raw;
 
@@ -18,17 +17,15 @@ impl SymmetricState {
             if symmetric_key.alg != alg {
                 return Err(Error::InvalidKey);
             }
-            OptSymmetricKey::some(symmetric_key)
+            raw::OptSymmetricKey::new_some(symmetric_key.handle)
         } else {
-            OptSymmetricKey::none()
+            raw::OptSymmetricKey::new_none()
         };
-        let opt_options = if let Some(options) = options {
-            OptOptions::some(options)
-        } else {
-            OptOptions::none()
-        };
+        let opt_options = options.map_or_else(raw::OptOptions::new_none, |options| {
+            raw::OptOptions::new_some(options.handle)
+        });
         let symmetric_state_handle =
-            unsafe { raw::symmetric_state_open(alg, opt_symmetric_key, opt_options) }?;
+            raw::symmetric_state_open(alg.as_ptr(), alg.len(), opt_symmetric_key, opt_options)?;
         Ok(SymmetricState {
             handle: symmetric_state_handle,
         })
@@ -36,14 +33,12 @@ impl SymmetricState {
 
     pub fn absorb(&mut self, data: impl AsRef<[u8]>) -> Result<(), Error> {
         let data = data.as_ref();
-        unsafe { raw::symmetric_state_absorb(self.handle, data.as_ptr(), data.len()) }
-            .map_err(|e| e.into())
+        raw::symmetric_state_absorb(self.handle, data.as_ptr(), data.len()).map_err(|e| e.into())
     }
 
     pub fn squeeze_into(&mut self, mut out: impl AsMut<[u8]>) -> Result<(), Error> {
         let out = out.as_mut();
-        unsafe { raw::symmetric_state_squeeze(self.handle, out.as_mut_ptr(), out.len()) }
-            .map_err(|e| e.into())
+        raw::symmetric_state_squeeze(self.handle, out.as_mut_ptr(), out.len()).map_err(|e| e.into())
     }
 
     pub fn squeeze(&mut self, len: usize) -> Result<Vec<u8>, Error> {
@@ -53,22 +48,20 @@ impl SymmetricState {
     }
 
     pub fn max_tag_len(&mut self) -> Result<usize, Error> {
-        unsafe { raw::symmetric_state_max_tag_len(self.handle) }.map_err(|e| e.into())
+        raw::symmetric_state_max_tag_len(self.handle).map_err(|e| e.into())
     }
 
     pub fn encrypt(&mut self, data: impl AsRef<[u8]>) -> Result<Vec<u8>, Error> {
         let data = data.as_ref();
         let max_out_len = data.len() + self.max_tag_len()?;
         let mut out = vec![0u8; max_out_len];
-        let out_len = unsafe {
-            raw::symmetric_state_encrypt(
-                self.handle,
-                out.as_mut_ptr(),
-                max_out_len,
-                data.as_ptr(),
-                data.len(),
-            )
-        }?;
+        let out_len = raw::symmetric_state_encrypt(
+            self.handle,
+            out.as_mut_ptr(),
+            max_out_len,
+            data.as_ptr(),
+            data.len(),
+        )?;
         out.truncate(out_len);
         Ok(out)
     }
@@ -80,15 +73,13 @@ impl SymmetricState {
     ) -> Result<Vec<u8>, Error> {
         let out = out.as_mut();
         let data = data.as_ref();
-        let tag_handle = unsafe {
-            raw::symmetric_state_encrypt_detached(
-                self.handle,
-                out.as_mut_ptr(),
-                out.len(),
-                data.as_ptr(),
-                data.len(),
-            )
-        }?;
+        let tag_handle = raw::symmetric_state_encrypt_detached(
+            self.handle,
+            out.as_mut_ptr(),
+            out.len(),
+            data.as_ptr(),
+            data.len(),
+        )?;
         Ok(Tag::new(tag_handle).into_bytes())
     }
 
@@ -99,15 +90,13 @@ impl SymmetricState {
             .checked_sub(self.max_tag_len()?)
             .ok_or(Error::InvalidTag)?;
         let mut out = vec![0u8; max_out_len];
-        let out_len = unsafe {
-            raw::symmetric_state_decrypt(
-                self.handle,
-                out.as_mut_ptr(),
-                max_out_len,
-                ciphertext.as_ptr(),
-                ciphertext.len(),
-            )
-        }?;
+        let out_len = raw::symmetric_state_decrypt(
+            self.handle,
+            out.as_mut_ptr(),
+            max_out_len,
+            ciphertext.as_ptr(),
+            ciphertext.len(),
+        )?;
         out.truncate(out_len);
         Ok(out)
     }
@@ -121,27 +110,25 @@ impl SymmetricState {
         let out = out.as_mut();
         let ciphertext = ciphertext.as_ref();
         let raw_tag = raw_tag.as_ref();
-        unsafe {
-            raw::symmetric_state_decrypt_detached(
-                self.handle,
-                out.as_mut_ptr(),
-                out.len(),
-                ciphertext.as_ptr(),
-                ciphertext.len(),
-                raw_tag.as_ptr(),
-                raw_tag.len(),
-            )
-        }?;
+        raw::symmetric_state_decrypt_detached(
+            self.handle,
+            out.as_mut_ptr(),
+            out.len(),
+            ciphertext.as_ptr(),
+            ciphertext.len(),
+            raw_tag.as_ptr(),
+            raw_tag.len(),
+        )?;
         Ok(())
     }
 
     pub fn ratchet(&mut self) -> Result<(), Error> {
-        unsafe { raw::symmetric_state_ratchet(self.handle) }.map_err(|e| e.into())
+        raw::symmetric_state_ratchet(self.handle).map_err(|e| e.into())
     }
 
     pub fn squeeze_key(&mut self, target_alg: &'static str) -> Result<SymmetricKey, Error> {
         let symmetric_key_handle =
-            unsafe { raw::symmetric_state_squeeze_key(self.handle, target_alg) }?;
+            raw::symmetric_state_squeeze_key(self.handle, target_alg.as_ptr(), target_alg.len())?;
         let symmetric_key = SymmetricKey {
             handle: symmetric_key_handle,
             alg: target_alg,
@@ -150,41 +137,48 @@ impl SymmetricState {
     }
 
     pub fn squeeze_tag(&mut self) -> Result<Vec<u8>, Error> {
-        let tag_handle = unsafe { raw::symmetric_state_squeeze_tag(self.handle) }?;
+        let tag_handle = raw::symmetric_state_squeeze_tag(self.handle)?;
         Ok(Tag::new(tag_handle).into_bytes())
     }
 
     pub fn verify(&mut self, raw_tag: impl AsRef<[u8]>) -> Result<(), Error> {
-        let tag_handle = unsafe { raw::symmetric_state_squeeze_tag(self.handle) }?;
+        let tag_handle = raw::symmetric_state_squeeze_tag(self.handle)?;
         Tag::new(tag_handle).verify(raw_tag)
     }
 
     pub fn options_get(&self, name: &'static str) -> Result<Vec<u8>, Error> {
         let mut value = vec![0u8; 64];
         loop {
-            match unsafe {
-                raw::symmetric_state_options_get(self.handle, name, value.as_mut_ptr(), value.len())
-            } {
+            match raw::symmetric_state_options_get(
+                self.handle,
+                name.as_ptr(),
+                name.len(),
+                value.as_mut_ptr(),
+                value.len(),
+            )
+            .map_err(Error::from)
+            {
                 Ok(len) => {
                     value.truncate(len);
                     return Ok(value);
                 }
-                Err(e) if e == raw::CRYPTO_ERRNO_OVERFLOW => {
+                Err(Error::Overflow) => {
                     let len = value.len().checked_mul(2).ok_or(Error::Overflow)?;
                     value.resize(len, 0);
                 }
-                Err(e) => return Err(e.into()),
+                Err(e) => return Err(e),
             }
         }
     }
 
     pub fn options_get_u64(&self, name: &'static str) -> Result<u64, Error> {
-        unsafe { raw::symmetric_state_options_get_u64(self.handle, name) }.map_err(|e| e.into())
+        raw::symmetric_state_options_get_u64(self.handle, name.as_ptr(), name.len())
+            .map_err(|e| e.into())
     }
 }
 
 impl Drop for SymmetricState {
     fn drop(&mut self) {
-        let _ = unsafe { raw::symmetric_state_close(self.handle) };
+        let _ = raw::symmetric_state_close(self.handle);
     }
 }

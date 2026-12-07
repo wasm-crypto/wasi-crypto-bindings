@@ -41,16 +41,62 @@ export class Signature {
     }
 }
 
+/**
+ * Parameters a signature is bound to, such as a context string.
+ *
+ * Signing and verifying need the same options.
+ * The host copies them, so they can be reused or closed right after.
+ */
+export class SignatureOptions {
+    handle: crypto.Options;
+
+    protected constructor(handle: crypto.Options) {
+        this.handle = handle;
+    }
+
+    static new(): SignatureOptions | null {
+        if ((error.last = crypto.optionsOpen(crypto.AlgorithmType.SIGNATURES, buf))) {
+            return null;
+        }
+        return new SignatureOptions(load<crypto.Options>(buf));
+    }
+
+    /**
+     * Set the context signatures are bound to.
+     *
+     * Algorithms without a context refuse it with `UNSUPPORTED_OPTION` when signing or verifying.
+     */
+    setContext(context: ArrayBuffer): bool {
+        let name = new crypto.WasiString("context");
+        error.last = crypto.optionsSet(this.handle, name.ptr, name.length, changetype<ptr<u8>>(context), context.byteLength);
+        return error.last === 0;
+    }
+
+    close(): void {
+        crypto.optionsClose(this.handle);
+    }
+}
+
 export class SignaturePublicKey extends PublicKey {
     signature_verify(msg: ArrayBuffer, signature: Signature): bool {
         if ((error.last = crypto.signatureVerificationStateOpen(this.handle, buf))) {
             return false;
         }
-        let state = load<crypto.SignatureVerificationState>(buf);
-        if ((error.last = crypto.signatureVerificationStateUpdate(state, changetype<ptr<u8>>(msg), msg.byteLength))) {
+        return this.verifyWithState(load<crypto.SignatureVerificationState>(buf), msg, signature);
+    }
+
+    signature_verify_with_options(msg: ArrayBuffer, signature: Signature, options: SignatureOptions): bool {
+        if ((error.last = crypto.signatureVerificationStateOpenWithOptions(this.handle, options.handle, buf))) {
             return false;
         }
-        error.last = crypto.signatureVerificationStateVerify(state, signature.handle);
+        return this.verifyWithState(load<crypto.SignatureVerificationState>(buf), msg, signature);
+    }
+
+    protected verifyWithState(state: crypto.SignatureVerificationState, msg: ArrayBuffer, signature: Signature): bool {
+        error.last = crypto.signatureVerificationStateUpdate(state, changetype<ptr<u8>>(msg), msg.byteLength);
+        if (error.last === 0) {
+            error.last = crypto.signatureVerificationStateVerify(state, signature.handle);
+        }
         crypto.signatureVerificationStateClose(state);
         return error.last === 0;
     }
@@ -105,14 +151,22 @@ export class SignatureKeyPair extends KeyPair {
         if ((error.last = crypto.signatureStateOpen(this.handle, buf))) {
             return null;
         }
-        let state = load<crypto.SignatureState>(buf);
-        if ((error.last = crypto.signatureStateUpdate(state, changetype<ptr<u8>>(msg), msg.byteLength))) {
+        return this.signWithState(load<crypto.SignatureState>(buf), msg);
+    }
+
+    signWithOptions(msg: ArrayBuffer, options: SignatureOptions): Signature | null {
+        if ((error.last = crypto.signatureStateOpenWithOptions(this.handle, options.handle, buf))) {
             return null;
         }
-        if ((error.last = crypto.signatureStateSign(state, buf))) {
-            return null;
+        return this.signWithState(load<crypto.SignatureState>(buf), msg);
+    }
+
+    protected signWithState(state: crypto.SignatureState, msg: ArrayBuffer): Signature | null {
+        error.last = crypto.signatureStateUpdate(state, changetype<ptr<u8>>(msg), msg.byteLength);
+        if (error.last === 0) {
+            error.last = crypto.signatureStateSign(state, buf);
         }
         crypto.signatureStateClose(state);
-        return new Signature(load<crypto.Signature>(buf));
+        return error.last === 0 ? new Signature(load<crypto.Signature>(buf)) : null;
     }
 }

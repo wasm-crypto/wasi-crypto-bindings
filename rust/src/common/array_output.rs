@@ -11,8 +11,8 @@ impl ArrayOutput {
     }
 
     pub fn into_vec(self) -> Result<Vec<u8>, Error> {
-        let mut array = vec![0u8; unsafe { raw::array_output_len(self.handle) }?];
-        unsafe { raw::array_output_pull(self.handle, array.as_mut_ptr(), array.len()) }?;
+        let mut array = vec![0u8; raw::array_output_len(self.handle)?];
+        raw::array_output_pull(self.handle, array.as_mut_ptr(), array.len())?;
         Ok(array)
     }
 }

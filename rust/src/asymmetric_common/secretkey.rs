@@ -10,7 +10,7 @@ pub(crate) struct SecretKey {
 
 impl Drop for SecretKey {
     fn drop(&mut self) {
-        let _ = unsafe { raw::secretkey_close(self.handle) };
+        let _ = raw::secretkey_close(self.handle);
     }
 }
 
@@ -22,9 +22,14 @@ impl SecretKey {
         encoding: raw::SecretkeyEncoding,
     ) -> Result<Self, Error> {
         let encoded = encoded.as_ref();
-        let handle = unsafe {
-            raw::secretkey_import(alg_type, alg, encoded.as_ptr(), encoded.len(), encoding)
-        }?;
+        let handle = raw::secretkey_import(
+            alg_type,
+            alg.as_ptr(),
+            alg.len(),
+            encoded.as_ptr(),
+            encoded.len(),
+            encoding,
+        )?;
         Ok(SecretKey { handle, alg })
     }
 
@@ -33,7 +38,7 @@ impl SecretKey {
         alg: &'static str,
         encoded: impl AsRef<[u8]>,
     ) -> Result<Self, Error> {
-        Self::decode_from(alg_type, alg, encoded, raw::SECRETKEY_ENCODING_RAW)
+        Self::decode_from(alg_type, alg, encoded, raw::SECRETKEY_ENCODING::RAW)
     }
 
     pub fn from_pkcs8(
@@ -41,7 +46,7 @@ impl SecretKey {
         alg: &'static str,
         encoded: impl AsRef<[u8]>,
     ) -> Result<Self, Error> {
-        Self::decode_from(alg_type, alg, encoded, raw::SECRETKEY_ENCODING_PKCS8)
+        Self::decode_from(alg_type, alg, encoded, raw::SECRETKEY_ENCODING::PKCS_8)
     }
 
     pub fn from_pem(
@@ -49,7 +54,7 @@ impl SecretKey {
         alg: &'static str,
         encoded: impl AsRef<[u8]>,
     ) -> Result<Self, Error> {
-        Self::decode_from(alg_type, alg, encoded, raw::SECRETKEY_ENCODING_PEM)
+        Self::decode_from(alg_type, alg, encoded, raw::SECRETKEY_ENCODING::PEM)
     }
 
     pub fn from_sec(
@@ -57,7 +62,7 @@ impl SecretKey {
         alg: &'static str,
         encoded: impl AsRef<[u8]>,
     ) -> Result<Self, Error> {
-        Self::decode_from(alg_type, alg, encoded, raw::SECRETKEY_ENCODING_SEC)
+        Self::decode_from(alg_type, alg, encoded, raw::SECRETKEY_ENCODING::SEC)
     }
 
     pub fn from_local(
@@ -65,31 +70,31 @@ impl SecretKey {
         alg: &'static str,
         encoded: impl AsRef<[u8]>,
     ) -> Result<Self, Error> {
-        Self::decode_from(alg_type, alg, encoded, raw::SECRETKEY_ENCODING_LOCAL)
+        Self::decode_from(alg_type, alg, encoded, raw::SECRETKEY_ENCODING::LOCAL)
     }
 
     fn encode_as(&self, encoding: raw::SecretkeyEncoding) -> Result<Vec<u8>, Error> {
-        let array_handle = unsafe { raw::secretkey_export(self.handle, encoding) }?;
+        let array_handle = raw::secretkey_export(self.handle, encoding)?;
         ArrayOutput::new(array_handle).into_vec()
     }
 
     pub fn raw(&self) -> Result<Vec<u8>, Error> {
-        self.encode_as(raw::SECRETKEY_ENCODING_RAW)
+        self.encode_as(raw::SECRETKEY_ENCODING::RAW)
     }
 
     pub fn pkcs8(&self) -> Result<Vec<u8>, Error> {
-        self.encode_as(raw::SECRETKEY_ENCODING_PKCS8)
+        self.encode_as(raw::SECRETKEY_ENCODING::PKCS_8)
     }
 
     pub fn pem(&self) -> Result<Vec<u8>, Error> {
-        self.encode_as(raw::SECRETKEY_ENCODING_PEM)
+        self.encode_as(raw::SECRETKEY_ENCODING::PEM)
     }
 
     pub fn sec(&self) -> Result<Vec<u8>, Error> {
-        self.encode_as(raw::SECRETKEY_ENCODING_SEC)
+        self.encode_as(raw::SECRETKEY_ENCODING::SEC)
     }
 
     pub fn local(&self) -> Result<Vec<u8>, Error> {
-        self.encode_as(raw::SECRETKEY_ENCODING_LOCAL)
+        self.encode_as(raw::SECRETKEY_ENCODING::LOCAL)
     }
 }

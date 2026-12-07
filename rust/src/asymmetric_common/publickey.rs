@@ -10,7 +10,7 @@ pub(crate) struct PublicKey {
 
 impl Drop for PublicKey {
     fn drop(&mut self) {
-        let _ = unsafe { raw::publickey_close(self.handle) };
+        let _ = raw::publickey_close(self.handle);
     }
 }
 
@@ -22,9 +22,14 @@ impl PublicKey {
         encoding: raw::PublickeyEncoding,
     ) -> Result<Self, Error> {
         let encoded = encoded.as_ref();
-        let handle = unsafe {
-            raw::publickey_import(alg_type, alg, encoded.as_ptr(), encoded.len(), encoding)
-        }?;
+        let handle = raw::publickey_import(
+            alg_type,
+            alg.as_ptr(),
+            alg.len(),
+            encoded.as_ptr(),
+            encoded.len(),
+            encoding,
+        )?;
         Ok(PublicKey { handle, alg })
     }
 
@@ -33,7 +38,7 @@ impl PublicKey {
         alg: &'static str,
         encoded: impl AsRef<[u8]>,
     ) -> Result<Self, Error> {
-        Self::decode_from(alg_type, alg, encoded, raw::PUBLICKEY_ENCODING_RAW)
+        Self::decode_from(alg_type, alg, encoded, raw::PUBLICKEY_ENCODING::RAW)
     }
 
     pub fn from_pkcs8(
@@ -41,7 +46,7 @@ impl PublicKey {
         alg: &'static str,
         encoded: impl AsRef<[u8]>,
     ) -> Result<Self, Error> {
-        Self::decode_from(alg_type, alg, encoded, raw::PUBLICKEY_ENCODING_PKCS8)
+        Self::decode_from(alg_type, alg, encoded, raw::PUBLICKEY_ENCODING::PKCS_8)
     }
 
     pub fn from_pem(
@@ -49,7 +54,7 @@ impl PublicKey {
         alg: &'static str,
         encoded: impl AsRef<[u8]>,
     ) -> Result<Self, Error> {
-        Self::decode_from(alg_type, alg, encoded, raw::PUBLICKEY_ENCODING_PEM)
+        Self::decode_from(alg_type, alg, encoded, raw::PUBLICKEY_ENCODING::PEM)
     }
 
     pub fn from_sec(
@@ -57,7 +62,7 @@ impl PublicKey {
         alg: &'static str,
         encoded: impl AsRef<[u8]>,
     ) -> Result<Self, Error> {
-        Self::decode_from(alg_type, alg, encoded, raw::PUBLICKEY_ENCODING_SEC)
+        Self::decode_from(alg_type, alg, encoded, raw::PUBLICKEY_ENCODING::SEC)
     }
 
     pub fn from_local(
@@ -65,31 +70,31 @@ impl PublicKey {
         alg: &'static str,
         encoded: impl AsRef<[u8]>,
     ) -> Result<Self, Error> {
-        Self::decode_from(alg_type, alg, encoded, raw::PUBLICKEY_ENCODING_LOCAL)
+        Self::decode_from(alg_type, alg, encoded, raw::PUBLICKEY_ENCODING::LOCAL)
     }
 
     fn encode_as(&self, encoding: raw::PublickeyEncoding) -> Result<Vec<u8>, Error> {
-        let array_handle = unsafe { raw::publickey_export(self.handle, encoding) }?;
+        let array_handle = raw::publickey_export(self.handle, encoding)?;
         ArrayOutput::new(array_handle).into_vec()
     }
 
     pub fn raw(&self) -> Result<Vec<u8>, Error> {
-        self.encode_as(raw::PUBLICKEY_ENCODING_RAW)
+        self.encode_as(raw::PUBLICKEY_ENCODING::RAW)
     }
 
     pub fn pkcs8(&self) -> Result<Vec<u8>, Error> {
-        self.encode_as(raw::PUBLICKEY_ENCODING_PKCS8)
+        self.encode_as(raw::PUBLICKEY_ENCODING::PKCS_8)
     }
 
     pub fn pem(&self) -> Result<Vec<u8>, Error> {
-        self.encode_as(raw::PUBLICKEY_ENCODING_PEM)
+        self.encode_as(raw::PUBLICKEY_ENCODING::PEM)
     }
 
     pub fn sec(&self) -> Result<Vec<u8>, Error> {
-        self.encode_as(raw::PUBLICKEY_ENCODING_SEC)
+        self.encode_as(raw::PUBLICKEY_ENCODING::SEC)
     }
 
     pub fn local(&self) -> Result<Vec<u8>, Error> {
-        self.encode_as(raw::PUBLICKEY_ENCODING_LOCAL)
+        self.encode_as(raw::PUBLICKEY_ENCODING::LOCAL)
     }
 }

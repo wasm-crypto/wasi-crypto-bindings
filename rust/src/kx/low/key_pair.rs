@@ -11,7 +11,7 @@ pub struct KxKeyPair(KeyPair);
 impl KxKeyPair {
     pub fn generate(alg: &'static str) -> Result<Self, Error> {
         Ok(KxKeyPair(KeyPair::generate(
-            raw::ALGORITHM_TYPE_KEY_EXCHANGE,
+            raw::ALGORITHM_TYPE::KEY_EXCHANGE,
             alg,
         )?))
     }
@@ -30,7 +30,7 @@ impl KxKeyPair {
 
     pub fn from_raw(alg: &'static str, encoded: impl AsRef<[u8]>) -> Result<Self, Error> {
         Ok(KxKeyPair(KeyPair::from_raw(
-            raw::ALGORITHM_TYPE_KEY_EXCHANGE,
+            raw::ALGORITHM_TYPE::KEY_EXCHANGE,
             alg,
             encoded,
         )?))
@@ -38,7 +38,7 @@ impl KxKeyPair {
 
     pub fn from_pkcs8(alg: &'static str, encoded: impl AsRef<[u8]>) -> Result<Self, Error> {
         Ok(KxKeyPair(KeyPair::from_pkcs8(
-            raw::ALGORITHM_TYPE_KEY_EXCHANGE,
+            raw::ALGORITHM_TYPE::KEY_EXCHANGE,
             alg,
             encoded,
         )?))
@@ -46,7 +46,7 @@ impl KxKeyPair {
 
     pub fn from_pem(alg: &'static str, encoded: impl AsRef<[u8]>) -> Result<Self, Error> {
         Ok(KxKeyPair(KeyPair::from_pem(
-            raw::ALGORITHM_TYPE_KEY_EXCHANGE,
+            raw::ALGORITHM_TYPE::KEY_EXCHANGE,
             alg,
             encoded,
         )?))
@@ -54,7 +54,7 @@ impl KxKeyPair {
 
     pub fn from_local(alg: &'static str, encoded: impl AsRef<[u8]>) -> Result<Self, Error> {
         Ok(KxKeyPair(KeyPair::from_local(
-            raw::ALGORITHM_TYPE_KEY_EXCHANGE,
+            raw::ALGORITHM_TYPE::KEY_EXCHANGE,
             alg,
             encoded,
         )?))

@@ -2,7 +2,6 @@ mod array_output;
 mod options;
 pub(crate) use array_output::*;
 pub use options::Options;
-pub(crate) use options::OptOptions;
 
 pub mod algorithm_type {
     use crate::raw;
@@ -19,12 +18,12 @@ pub mod algorithm_type {
     pub struct KeyExchange;
 
     impl AlgorithmType for Symmetric {
-        const RAW: raw::AlgorithmType = raw::ALGORITHM_TYPE_SYMMETRIC;
+        const RAW: raw::AlgorithmType = raw::ALGORITHM_TYPE::SYMMETRIC;
     }
     impl AlgorithmType for Signatures {
-        const RAW: raw::AlgorithmType = raw::ALGORITHM_TYPE_SIGNATURES;
+        const RAW: raw::AlgorithmType = raw::ALGORITHM_TYPE::SIGNATURES;
     }
     impl AlgorithmType for KeyExchange {
-        const RAW: raw::AlgorithmType = raw::ALGORITHM_TYPE_KEY_EXCHANGE;
+        const RAW: raw::AlgorithmType = raw::ALGORITHM_TYPE::KEY_EXCHANGE;
     }
 }

@@ -161,7 +161,7 @@ export namespace AlgorithmType {
 /**
  * Version of a managed key.
  *
- * A version can be an arbitrary `u64` integer, with the expection of some reserved values.
+ * A version can be an arbitrary `u64` integer, with the exception of some reserved values.
  */
 export type Version = u64;
 
@@ -251,7 +251,7 @@ export type SignatureVerificationState = WasiHandle;
 /**
  * A state to perform symmetric operations.
  *
- * The state is not reset nor invalidated after an option has been performed.
+ * The state is not reset nor invalidated after an operation has been performed.
  * Incremental updates and sessions are thus supported.
  */
 export type SymmetricState = WasiHandle;
@@ -274,7 +274,7 @@ export type SymmetricKey = WasiHandle;
  *
  * This object type can't be directly created from raw bytes. They are only returned by functions computing MACs.
  *
- * The host is reponsible for securely wiping them from memory on close.
+ * The host is responsible for securely wiping them from memory on close.
  */
 export type SymmetricTag = WasiHandle;
 
@@ -331,7 +331,7 @@ export class OptOptions {
         if (isReference<T>()) {
             (val !== null) && memory.copy(valBuf, changetype<usize>(val), offsetof<T>());
         } else {
-            store<T>(valBuf, val);
+            store<T>(valBuf, val)
         }
     }
 
@@ -423,7 +423,7 @@ export class OptSymmetricKey {
         if (isReference<T>()) {
             (val !== null) && memory.copy(valBuf, changetype<usize>(val), offsetof<T>());
         } else {
-            store<T>(valBuf, val);
+            store<T>(valBuf, val)
         }
     }
 
@@ -768,7 +768,7 @@ export declare function keypairStoreManaged(
  * __(optional)__
  * Replace a managed key pair.
  *
- * This function crates a new version of a managed key pair, by replacing `$kp_old` with `$kp_new`.
+ * This function creates a new version of a managed key pair, by replacing `$kp_old` with `$kp_new`.
  *
  * It does several things:
  *
@@ -827,7 +827,6 @@ export declare function keypairId(
  * If no key pair matching the provided information is found, `not_found` is returned instead.
  *
  * This is an optional import, meaning that the function may not even exist.
- * ```
  */
 // @ts-ignore: decorator
 @unsafe
@@ -1004,7 +1003,7 @@ export declare function publickeyClose(
  * Example usage:
  *
  * ```rust
- * let pk_handle = ctx.secretkey_import(AlgorithmType::KX, encoded, SecretKeyEncoding::Raw)?;
+ * let sk_handle = ctx.secretkey_import(AlgorithmType::KX, encoded, SecretKeyEncoding::Raw)?;
  * ```
  */
 // @ts-ignore: decorator
@@ -1070,7 +1069,7 @@ export type KxPublickey = WasiHandle;
 /**
  * `$kx_secretkey` is just an alias for `$secretkey`
  *
- * However, bindings may want to define a specialized type `kx_secretkey` as a super class of `secretkeykey`, with additional methods such as `dh`.
+ * However, bindings may want to define a specialized type `kx_secretkey` as a super class of `secretkey`, with additional methods such as `dh`.
  */
 export type KxSecretkey = WasiHandle;
 
@@ -1080,8 +1079,7 @@ export type KxSecretkey = WasiHandle;
  * Both keys must be of the same type, or else the `$crypto_errno.incompatible_keys` error is returned.
  * The algorithm also has to support this kind of key exchange. If this is not the case, the `$crypto_errno.invalid_operation` error is returned.
  *
- * Otherwide, a raw shared key is returned, and can be imported as a symmetric key.
- * ```
+ * Otherwise, a raw shared key is returned, and can be imported as a symmetric key.
  */
 // @ts-ignore: decorator
 @unsafe
@@ -1112,7 +1110,7 @@ export declare function kxEncapsulate(
 ): CryptoErrno;
 
 /**
- * Decapsulate an encapsulated secret crated with `kx_encapsulate`
+ * Decapsulate an encapsulated secret created with `kx_encapsulate`
  *
  * Return the secret, or `$crypto_errno.verification_failed` on error.
  */
@@ -1181,7 +1179,7 @@ export declare function signatureExport(
  * Example usage:
  *
  * ```rust
- * let signature_handle = ctx.signature_import("ECDSA_P256_SHA256", SignatureEncoding::DER, encoded)?;
+ * let signature_handle = ctx.signature_import("ECDSA_P256_SHA256", encoded, SignatureEncoding::Der)?;
  * ```
  */
 // @ts-ignore: decorator
@@ -1225,9 +1223,45 @@ export declare function signatureStateOpen(
 ): CryptoErrno;
 
 /**
+ * Create a new state to collect data to compute a signature on, with a set of options.
+ *
+ * This function behaves like `signature_state_open()`, but also accepts parameters that are bound to the signature, such as a context string.
+ *
+ * The options set must have been created with `options_open()` for the `signatures` algorithm type, or the function returns `invalid_handle`.
+ * Options are copied when the state is created, so the options set can be modified, reused or closed afterwards.
+ *
+ * The `context` option sets the context string of algorithms that support one, such as ML-DSA and SLH-DSA.
+ * When that option is not set, these algorithms use an empty context, which is also what `signature_state_open()` does.
+ *
+ * The function returns `unsupported_option` if an option is set that the algorithm of the key pair doesn't support.
+ * In particular, a context is never silently ignored.
+ * It returns `invalid_length` if the context is longer than what the algorithm allows.
+ *
+ * Example usage - signature creation with a context
+ *
+ * ```rust
+ * let options_handle = ctx.options_open(AlgorithmType::Signatures)?;
+ * ctx.options_set(options_handle, "context", b"example.com/invoices/v1")?;
+ * let state_handle = ctx.signature_state_open_with_options(kp_handle, options_handle)?;
+ * ctx.options_close(options_handle)?;
+ * ctx.signature_state_update(state_handle, b"message")?;
+ * let sig_handle = ctx.signature_state_sign(state_handle)?;
+ * ```
+ */
+// @ts-ignore: decorator
+@unsafe
+// @ts-ignore: decorator
+@external("wasi_ephemeral_crypto_signatures", "signature_state_open_with_options")
+export declare function signatureStateOpenWithOptions(
+    kp: SignatureKeypair,
+    options: Options,
+    result_ptr: WasiMutPtr<SignatureState>
+): CryptoErrno;
+
+/**
  * Absorb data into the signature state.
  *
- * This function may return `unsupported_feature` is the selected algorithm doesn't support incremental updates.
+ * This function may return `unsupported_feature` if the selected algorithm doesn't support incremental updates.
  */
 // @ts-ignore: decorator
 @unsafe
@@ -1243,6 +1277,9 @@ export declare function signatureStateUpdate(
  * Compute a signature for all the data collected up to that point.
  *
  * The function can be called multiple times for incremental signing.
+ *
+ * Signatures may be randomized: signing the same data twice doesn't necessarily return the same signature.
+ * The function returns `rng_error` if random bytes are needed and the host cannot get them.
  */
 // @ts-ignore: decorator
 @unsafe
@@ -1250,7 +1287,7 @@ export declare function signatureStateUpdate(
 @external("wasi_ephemeral_crypto_signatures", "signature_state_sign")
 export declare function signatureStateSign(
     state: SignatureState,
-    result_ptr: WasiMutPtr<ArrayOutput>
+    result_ptr: WasiMutPtr<Signature>
 ): CryptoErrno;
 
 /**
@@ -1258,7 +1295,7 @@ export declare function signatureStateSign(
  *
  * Objects are reference counted. It is safe to close an object immediately after the last function needing it is called.
  *
- * Note that closing a signature state doesn't close or invalidate the key pair object, that be reused for further signatures.
+ * Note that closing a signature state doesn't close or invalidate the key pair object, that can be reused for further signatures.
  */
 // @ts-ignore: decorator
 @unsafe
@@ -1279,10 +1316,10 @@ export declare function signatureStateClose(
  *
  * ```rust
  * let pk_handle = ctx.publickey_import(AlgorithmType::Signatures, "ECDSA_P256_SHA256", encoded_pk, PublicKeyEncoding::Sec)?;
- * let signature_handle = ctx.signature_import(AlgorithmType::Signatures, "ECDSA_P256_SHA256", encoded_sig, SignatureEncoding::Der)?;
+ * let signature_handle = ctx.signature_import("ECDSA_P256_SHA256", encoded_sig, SignatureEncoding::Der)?;
  * let state_handle = ctx.signature_verification_state_open(pk_handle)?;
  * ctx.signature_verification_state_update(state_handle, "message")?;
- * ctx.signature_verification_state_verify(signature_handle)?;
+ * ctx.signature_verification_state_verify(state_handle, signature_handle)?;
  * ```
  */
 // @ts-ignore: decorator
@@ -1295,9 +1332,38 @@ export declare function signatureVerificationStateOpen(
 ): CryptoErrno;
 
 /**
+ * Create a new state to collect data to verify a signature on, with a set of options.
+ *
+ * This is the verification counterpart of `signature_state_open_with_options()`, and it accepts the same options and returns the same errors.
+ *
+ * A signature only verifies if the options match the ones it was created with.
+ * A different context makes the verification fail the same way a different message would.
+ *
+ * Example usage - signature verification with a context
+ *
+ * ```rust
+ * let options_handle = ctx.options_open(AlgorithmType::Signatures)?;
+ * ctx.options_set(options_handle, "context", b"example.com/invoices/v1")?;
+ * let state_handle = ctx.signature_verification_state_open_with_options(pk_handle, options_handle)?;
+ * ctx.options_close(options_handle)?;
+ * ctx.signature_verification_state_update(state_handle, b"message")?;
+ * ctx.signature_verification_state_verify(state_handle, signature_handle)?;
+ * ```
+ */
+// @ts-ignore: decorator
+@unsafe
+// @ts-ignore: decorator
+@external("wasi_ephemeral_crypto_signatures", "signature_verification_state_open_with_options")
+export declare function signatureVerificationStateOpenWithOptions(
+    kp: SignaturePublickey,
+    options: Options,
+    result_ptr: WasiMutPtr<SignatureVerificationState>
+): CryptoErrno;
+
+/**
  * Absorb data into the signature verification state.
  *
- * This function may return `unsupported_feature` is the selected algorithm doesn't support incremental updates.
+ * This function may return `unsupported_feature` if the selected algorithm doesn't support incremental updates.
  */
 // @ts-ignore: decorator
 @unsafe
@@ -1310,11 +1376,13 @@ export declare function signatureVerificationStateUpdate(
 ): CryptoErrno;
 
 /**
- * Check that the given signature is verifies for the data collected up to that point point.
+ * Check that the given signature verifies for the data collected up to that point.
  *
  * The state is not closed and can absorb more data to allow for incremental verification.
  *
- * The function returns `invalid_signature` if the signature doesn't appear to be valid.
+ * The function returns `verification_failed` if the signature doesn't verify for that data.
+ *
+ * It returns `invalid_signature` if the signature cannot be valid for that key whatever the data is, for example because it was imported for a different algorithm.
  */
 // @ts-ignore: decorator
 @unsafe
@@ -1330,7 +1398,7 @@ export declare function signatureVerificationStateVerify(
  *
  * Objects are reference counted. It is safe to close an object immediately after the last function needing it is called.
  *
- * Note that closing a signature state doesn't close or invalidate the public key object, that be reused for further verifications.
+ * Note that closing a signature state doesn't close or invalidate the public key object, that can be reused for further verifications.
  */
 // @ts-ignore: decorator
 @unsafe
@@ -1360,7 +1428,7 @@ export declare function signatureClose(
 /**
  * Generate a new symmetric key for a given algorithm.
  *
- * `options` can be `None` to use the default parameters, or an algoritm-specific set of parameters to override.
+ * `options` can be `None` to use the default parameters, or an algorithm-specific set of parameters to override.
  *
  * This function may return `unsupported_feature` if key generation is not supported by the host for the chosen algorithm, or `unsupported_algorithm` if the algorithm is not supported by the host.
  */
@@ -1474,12 +1542,12 @@ export declare function symmetricKeyStoreManaged(
  * __(optional)__
  * Replace a managed symmetric key.
  *
- * This function crates a new version of a managed symmetric key, by replacing `$kp_old` with `$kp_new`.
+ * This function creates a new version of a managed symmetric key, by replacing `$symmetric_key_old` with `$symmetric_key_new`.
  *
  * It does several things:
  *
  * - The key identifier for `$symmetric_key_new` is set to the one of `$symmetric_key_old`.
- * - A new, unique version identifier is assigned to `$kp_new`. This version will be equivalent to using `$version_latest` until the key is replaced.
+ * - A new, unique version identifier is assigned to `$symmetric_key_new`. This version will be equivalent to using `$version_latest` until the key is replaced.
  * - The `$symmetric_key_old` handle is closed.
  *
  * Both keys must share the same algorithm and have compatible parameters. If this is not the case, `incompatible_keys` is returned.
@@ -1528,7 +1596,7 @@ export declare function symmetricKeyId(
  * __(optional)__
  * Return a managed symmetric key from a key identifier.
  *
- * `kp_version` can be set to `version_latest` to retrieve the most recent version of a symmetric key.
+ * `symmetric_key_version` can be set to `version_latest` to retrieve the most recent version of a symmetric key.
  *
  * If no key matching the provided information is found, `not_found` is returned instead.
  *
@@ -1547,7 +1615,7 @@ export declare function symmetricKeyFromId(
 ): CryptoErrno;
 
 /**
- * Create a new state to aborb and produce data using symmetric operations.
+ * Create a new state to absorb and produce data using symmetric operations.
  *
  * The state remains valid after every operation in order to support incremental updates.
  *
@@ -1575,7 +1643,7 @@ export declare function symmetricKeyFromId(
  * - If it is safe to do so, the host will automatically generate a nonce. This is true for nonces that are large enough to be randomly generated, or if the host is able to maintain a global counter.
  * - If not, the function will fail and return the dedicated `nonce_required` error code.
  *
- * A nonce that was automatically generated can be retrieved after the function returns with `symmetric_state_get(state_handle, "nonce")`.
+ * A nonce that was automatically generated can be retrieved after the function returns with `symmetric_state_options_get(state_handle, "nonce")`.
  *
  * **Sample usage patterns:**
  *
@@ -1651,22 +1719,22 @@ export declare function symmetricKeyFromId(
  * let mut subkey2 = vec![0u8; 32];
  * let key_handle = ctx.symmetric_key_import("BLAKE3", b"key")?;
  * let state_handle = ctx.symmetric_state_open("BLAKE3", Some(key_handle), None)?;
- * ctx.symmetric_absorb(state_handle, b"context")?;
- * ctx.squeeze(state_handle, &mut subkey1)?;
- * ctx.squeeze(state_handle, &mut subkey2)?;
+ * ctx.symmetric_state_absorb(state_handle, b"context")?;
+ * ctx.symmetric_state_squeeze(state_handle, &mut subkey1)?;
+ * ctx.symmetric_state_squeeze(state_handle, &mut subkey2)?;
  * ```
  *
  * - **Password hashing**
  *
  * ```rust
  * let mut memory = vec![0u8; 1_000_000_000];
- * let options_handle = ctx.symmetric_options_open()?;
- * ctx.symmetric_options_set_guest_buffer(options_handle, "memory", &mut memory)?;
- * ctx.symmetric_options_set_u64(options_handle, "opslimit", 5)?;
- * ctx.symmetric_options_set_u64(options_handle, "parallelism", 8)?;
+ * let options_handle = ctx.options_open(AlgorithmType::Symmetric)?;
+ * ctx.options_set_guest_buffer(options_handle, "memory", &mut memory)?;
+ * ctx.options_set_u64(options_handle, "opslimit", 5)?;
+ * ctx.options_set_u64(options_handle, "parallelism", 8)?;
  *
- * let state_handle = ctx.symmetric_state_open("ARGON2-ID-13", None, Some(options))?;
- * ctx.symmtric_state_absorb(state_handle, b"password")?;
+ * let state_handle = ctx.symmetric_state_open("ARGON2-ID-13", None, Some(options_handle))?;
+ * ctx.symmetric_state_absorb(state_handle, b"password")?;
  *
  * let pw_str_handle = ctx.symmetric_state_squeeze_tag(state_handle)?;
  * let mut pw_str = vec![0u8; ctx.symmetric_tag_len(pw_str_handle)?];
@@ -1679,8 +1747,8 @@ export declare function symmetricKeyFromId(
  * let key_handle = ctx.symmetric_key_generate("AES-256-GCM", None)?;
  * let message = b"test";
  *
- * let options_handle = ctx.symmetric_options_open()?;
- * ctx.symmetric_options_set(options_handle, "nonce", nonce)?;
+ * let options_handle = ctx.options_open(AlgorithmType::Symmetric)?;
+ * ctx.options_set(options_handle, "nonce", nonce)?;
  *
  * let state_handle = ctx.symmetric_state_open("AES-256-GCM", Some(key_handle), Some(options_handle))?;
  * let mut ciphertext = vec![0u8; message.len() + ctx.symmetric_state_max_tag_len(state_handle)?];
@@ -1738,9 +1806,9 @@ export declare function symmetricStateOpen(
 /**
  * Retrieve a parameter from the current state.
  *
- * In particular, `symmetric_state_options_get("nonce")` can be used to get a nonce that as automatically generated.
+ * In particular, `symmetric_state_options_get("nonce")` can be used to get a nonce that was automatically generated.
  *
- * The function may return `options_not_set` if an option was not set, which is different from an empty value.
+ * The function may return `option_not_set` if an option was not set, which is different from an empty value.
  *
  * It may also return `unsupported_option` if the option doesn't exist for the chosen algorithm.
  */
@@ -1760,7 +1828,7 @@ export declare function symmetricStateOptionsGet(
 /**
  * Retrieve an integer parameter from the current state.
  *
- * The function may return `options_not_set` if an option was not set.
+ * The function may return `option_not_set` if an option was not set.
  *
  * It may also return `unsupported_option` if the option doesn't exist for the chosen algorithm.
  */
@@ -1829,7 +1897,7 @@ export declare function symmetricStateAbsorb(
 /**
  * Squeeze bytes from the state.
  *
- * - **Hash functions:** this tries to output an `out_len` bytes digest from the absorbed data. The hash function output will be truncated if necessary. If the requested size is too large, the `invalid_len` error code is returned.
+ * - **Hash functions:** this tries to output an `out_len` bytes digest from the absorbed data. The hash function output will be truncated if necessary. If the requested size is too large, the `invalid_length` error code is returned.
  * - **Key derivation functions:** : outputs an arbitrary-long derived key.
  * - **RNGs, DRBGs, stream ciphers:**: outputs arbitrary-long data.
  * - **Stateful hash objects, permutation-based constructions:** squeeze.
@@ -1874,7 +1942,7 @@ export declare function symmetricStateSqueezeTag(
  * Use the current state to produce a key for a target algorithm.
  *
  * For extract-then-expand constructions, this returns the PRK.
- * For session-base authentication encryption, this returns a key that can be used to resume a session without storing a nonce.
+ * For session-based authentication encryption, this returns a key that can be used to resume a session without storing a nonce.
  *
  * `invalid_operation` is returned for algorithms not supporting this operation.
  */
@@ -1964,13 +2032,13 @@ export declare function symmetricStateEncryptDetached(
 /**
  * - **Stream cipher:** adds the input to the stream cipher output. `out_len` and `data_len` can be equal, as no authentication tags will be added.
  * - **AEAD:** decrypts `data` into `out`. Additional data must have been previously absorbed using `symmetric_state_absorb()`.
- * - **SHOE, Xoodyak, Strobe:** decrypts data, squeezes a tag and verify that it matches the one that was appended to the ciphertext.
+ * - **SHOE, Xoodyak, Strobe:** decrypts data, squeezes a tag and verifies that it matches the one that was appended to the ciphertext.
  *
  * If `out` and `data` are the same address, decryption may happen in-place.
  *
- * `out_len` must be exactly `data_len` + `max_tag_len` bytes.
+ * `out_len` must be exactly `data_len` - `symmetric_state_max_tag_len()` bytes.
  *
- * The function returns the actual size of the decrypted message, which can be smaller than `out_len` for modes that requires padding.
+ * The function returns the actual size of the decrypted message, which can be smaller than `out_len` for modes that require padding.
  *
  * `invalid_tag` is returned if the tag didn't verify.
  *
@@ -1992,11 +2060,11 @@ export declare function symmetricStateDecrypt(
 /**
  * - **Stream cipher:** returns `invalid_operation` since stream ciphers do not include authentication tags.
  * - **AEAD:** decrypts `data` into `out`. Additional data must have been previously absorbed using `symmetric_state_absorb()`.
- * - **SHOE, Xoodyak, Strobe:** decrypts data, squeezes a tag and verify that it matches the expected one.
+ * - **SHOE, Xoodyak, Strobe:** decrypts data, squeezes a tag and verifies that it matches the expected one.
  *
  * `raw_tag` is the expected tag, as raw bytes.
  *
- * `out` and `data` be must have the same length.
+ * `out` and `data` must have the same length.
  * If they also share the same address, decryption may happen in-place.
  *
  * The function returns the actual size of the decrypted message.

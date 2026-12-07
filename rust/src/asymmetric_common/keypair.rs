@@ -12,13 +12,18 @@ pub(crate) struct KeyPair {
 
 impl Drop for KeyPair {
     fn drop(&mut self) {
-        let _ = unsafe { raw::keypair_close(self.handle) };
+        let _ = raw::keypair_close(self.handle);
     }
 }
 
 impl KeyPair {
     pub fn generate(alg_type: raw::AlgorithmType, alg: &'static str) -> Result<Self, Error> {
-        let handle = unsafe { raw::keypair_generate(alg_type, alg, OptOptions::none()) }?;
+        let handle = raw::keypair_generate(
+            alg_type,
+            alg.as_ptr(),
+            alg.len(),
+            raw::OptOptions::new_none(),
+        )?;
         Ok(KeyPair { handle, alg })
     }
 
@@ -26,12 +31,17 @@ impl KeyPair {
         alg: &'static str,
         options: &Options<T>,
     ) -> Result<Self, Error> {
-        let handle = unsafe { raw::keypair_generate(T::RAW, alg, OptOptions::some(options)) }?;
+        let handle = raw::keypair_generate(
+            T::RAW,
+            alg.as_ptr(),
+            alg.len(),
+            raw::OptOptions::new_some(options.handle),
+        )?;
         Ok(KeyPair { handle, alg })
     }
 
     pub fn publickey(&self) -> Result<PublicKey, Error> {
-        let handle = unsafe { raw::keypair_publickey(self.handle)? };
+        let handle = raw::keypair_publickey(self.handle)?;
         Ok(PublicKey {
             handle,
             alg: self.alg,
@@ -39,7 +49,7 @@ impl KeyPair {
     }
 
     pub fn secretkey(&self) -> Result<SecretKey, Error> {
-        let handle = unsafe { raw::keypair_secretkey(self.handle)? };
+        let handle = raw::keypair_secretkey(self.handle)?;
         Ok(SecretKey {
             handle,
             alg: self.alg,
@@ -53,9 +63,14 @@ impl KeyPair {
         encoding: raw::KeypairEncoding,
     ) -> Result<Self, Error> {
         let encoded = encoded.as_ref();
-        let handle = unsafe {
-            raw::keypair_import(alg_type, alg, encoded.as_ptr(), encoded.len(), encoding)
-        }?;
+        let handle = raw::keypair_import(
+            alg_type,
+            alg.as_ptr(),
+            alg.len(),
+            encoded.as_ptr(),
+            encoded.len(),
+            encoding,
+        )?;
         Ok(KeyPair { handle, alg })
     }
 
@@ -65,7 +80,7 @@ impl KeyPair {
         encoded: impl AsRef<[u8]>,
     ) -> Result<Self, Error> {
         let encoded = encoded.as_ref();
-        Self::decode_from(alg_type, alg, encoded, raw::KEYPAIR_ENCODING_RAW)
+        Self::decode_from(alg_type, alg, encoded, raw::KEYPAIR_ENCODING::RAW)
     }
 
     pub fn from_pkcs8(
@@ -73,7 +88,7 @@ impl KeyPair {
         alg: &'static str,
         encoded: impl AsRef<[u8]>,
     ) -> Result<Self, Error> {
-        Self::decode_from(alg_type, alg, encoded, raw::KEYPAIR_ENCODING_PKCS8)
+        Self::decode_from(alg_type, alg, encoded, raw::KEYPAIR_ENCODING::PKCS_8)
     }
 
     pub fn from_pem(
@@ -81,7 +96,7 @@ impl KeyPair {
         alg: &'static str,
         encoded: impl AsRef<[u8]>,
     ) -> Result<Self, Error> {
-        Self::decode_from(alg_type, alg, encoded, raw::KEYPAIR_ENCODING_PEM)
+        Self::decode_from(alg_type, alg, encoded, raw::KEYPAIR_ENCODING::PEM)
     }
 
     pub fn from_local(
@@ -89,27 +104,27 @@ impl KeyPair {
         alg: &'static str,
         encoded: impl AsRef<[u8]>,
     ) -> Result<Self, Error> {
-        Self::decode_from(alg_type, alg, encoded, raw::KEYPAIR_ENCODING_LOCAL)
+        Self::decode_from(alg_type, alg, encoded, raw::KEYPAIR_ENCODING::LOCAL)
     }
 
     fn encode_as(&self, encoding: raw::KeypairEncoding) -> Result<Vec<u8>, Error> {
-        let array_handle = unsafe { raw::keypair_export(self.handle, encoding) }?;
+        let array_handle = raw::keypair_export(self.handle, encoding)?;
         ArrayOutput::new(array_handle).into_vec()
     }
 
     pub fn raw(&self) -> Result<Vec<u8>, Error> {
-        self.encode_as(raw::KEYPAIR_ENCODING_RAW)
+        self.encode_as(raw::KEYPAIR_ENCODING::RAW)
     }
 
     pub fn pkcs8(&self) -> Result<Vec<u8>, Error> {
-        self.encode_as(raw::KEYPAIR_ENCODING_PKCS8)
+        self.encode_as(raw::KEYPAIR_ENCODING::PKCS_8)
     }
 
     pub fn pem(&self) -> Result<Vec<u8>, Error> {
-        self.encode_as(raw::KEYPAIR_ENCODING_PEM)
+        self.encode_as(raw::KEYPAIR_ENCODING::PEM)
     }
 
     pub fn local(&self) -> Result<Vec<u8>, Error> {
-        self.encode_as(raw::KEYPAIR_ENCODING_LOCAL)
+        self.encode_as(raw::KEYPAIR_ENCODING::LOCAL)
     }
 }

@@ -11,7 +11,7 @@ pub struct KxPublicKey(pub(crate) PublicKey);
 impl KxPublicKey {
     pub fn from_raw(alg: &'static str, encoded: impl AsRef<[u8]>) -> Result<Self, Error> {
         Ok(KxPublicKey(PublicKey::from_raw(
-            raw::ALGORITHM_TYPE_KEY_EXCHANGE,
+            raw::ALGORITHM_TYPE::KEY_EXCHANGE,
             alg,
             encoded,
         )?))
@@ -19,7 +19,7 @@ impl KxPublicKey {
 
     pub fn from_pkcs8(alg: &'static str, encoded: impl AsRef<[u8]>) -> Result<Self, Error> {
         Ok(KxPublicKey(PublicKey::from_pkcs8(
-            raw::ALGORITHM_TYPE_KEY_EXCHANGE,
+            raw::ALGORITHM_TYPE::KEY_EXCHANGE,
             alg,
             encoded,
         )?))
@@ -27,7 +27,7 @@ impl KxPublicKey {
 
     pub fn from_pem(alg: &'static str, encoded: impl AsRef<[u8]>) -> Result<Self, Error> {
         Ok(KxPublicKey(PublicKey::from_pem(
-            raw::ALGORITHM_TYPE_KEY_EXCHANGE,
+            raw::ALGORITHM_TYPE::KEY_EXCHANGE,
             alg,
             encoded,
         )?))
@@ -35,7 +35,7 @@ impl KxPublicKey {
 
     pub fn from_sec(alg: &'static str, encoded: impl AsRef<[u8]>) -> Result<Self, Error> {
         Ok(KxPublicKey(PublicKey::from_sec(
-            raw::ALGORITHM_TYPE_KEY_EXCHANGE,
+            raw::ALGORITHM_TYPE::KEY_EXCHANGE,
             alg,
             encoded,
         )?))
@@ -43,7 +43,7 @@ impl KxPublicKey {
 
     pub fn from_local(alg: &'static str, encoded: impl AsRef<[u8]>) -> Result<Self, Error> {
         Ok(KxPublicKey(PublicKey::from_local(
-            raw::ALGORITHM_TYPE_KEY_EXCHANGE,
+            raw::ALGORITHM_TYPE::KEY_EXCHANGE,
             alg,
             encoded,
         )?))
@@ -70,20 +70,19 @@ impl KxPublicKey {
     }
 
     pub fn verify(&self) -> Result<(), Error> {
-        unsafe { raw::publickey_verify(self.0.handle) }.map_err(|e| e.into())
+        raw::publickey_verify(self.0.handle).map_err(|e| e.into())
     }
 
     pub fn dh(&self, secret_key: &KxSecretKey) -> Result<Vec<u8>, Error> {
         if self.0.alg != secret_key.0.alg {
             return Err(Error::IncompatibleKeys);
         }
-        let shared_secret_handle = unsafe { raw::kx_dh(self.0.handle, secret_key.0.handle)? };
+        let shared_secret_handle = raw::kx_dh(self.0.handle, secret_key.0.handle)?;
         ArrayOutput::new(shared_secret_handle).into_vec()
     }
 
     pub fn encapsulate(&self) -> Result<EncapsulatedSecret, Error> {
-        let (secret_handle, encapsulated_secret_handle) =
-            unsafe { raw::kx_encapsulate(self.0.handle) }?;
+        let (secret_handle, encapsulated_secret_handle) = raw::kx_encapsulate(self.0.handle)?;
         Ok(EncapsulatedSecret {
             secret: ArrayOutput::new(secret_handle).into_vec()?,
             encapsulated_secret: ArrayOutput::new(encapsulated_secret_handle).into_vec()?,

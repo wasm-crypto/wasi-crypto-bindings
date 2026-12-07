@@ -12,7 +12,7 @@ pub struct Options<T: AlgorithmType> {
 
 impl<T: AlgorithmType> Options<T> {
     pub fn new() -> Self {
-        let handle = unsafe { raw::options_open(T::RAW) }
+        let handle = raw::options_open(T::RAW)
             .expect("options_open should not fail for valid algorithm types");
         Options {
             handle,
@@ -22,12 +22,18 @@ impl<T: AlgorithmType> Options<T> {
 
     pub fn set(&mut self, name: &'static str, value: impl AsRef<[u8]>) -> Result<(), Error> {
         let value = value.as_ref();
-        unsafe { raw::options_set(self.handle, name, value.as_ptr(), value.len()) }
-            .map_err(|e| e.into())
+        raw::options_set(
+            self.handle,
+            name.as_ptr(),
+            name.len(),
+            value.as_ptr(),
+            value.len(),
+        )
+        .map_err(|e| e.into())
     }
 
     pub fn set_u64(&mut self, name: &'static str, value: u64) -> Result<(), Error> {
-        unsafe { raw::options_set_u64(self.handle, name, value) }.map_err(|e| e.into())
+        raw::options_set_u64(self.handle, name.as_ptr(), name.len(), value).map_err(|e| e.into())
     }
 }
 
@@ -39,26 +45,6 @@ impl<T: AlgorithmType> Default for Options<T> {
 
 impl<T: AlgorithmType> Drop for Options<T> {
     fn drop(&mut self) {
-        let _ = unsafe { raw::options_close(self.handle) };
-    }
-}
-
-pub(crate) struct OptOptions;
-
-impl OptOptions {
-    pub fn none() -> raw::OptOptions {
-        raw::OptOptions {
-            tag: raw::OPT_OPTIONS_U_NONE.raw(),
-            u: raw::OptOptionsUnion { none: () },
-        }
-    }
-
-    pub fn some<T: AlgorithmType>(options: &Options<T>) -> raw::OptOptions {
-        raw::OptOptions {
-            tag: raw::OPT_OPTIONS_U_SOME.raw(),
-            u: raw::OptOptionsUnion {
-                some: options.handle,
-            },
-        }
+        let _ = raw::options_close(self.handle);
     }
 }
